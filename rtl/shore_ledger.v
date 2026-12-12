@@ -5,21 +5,26 @@ module shore_ledger (
     input wire rst,
     input wire request_valid,
     output wire request_ready,
-    input wire [3:0] request_op,
+    input wire [4:0] request_op,
     input wire [1:0] request_bay,
     input wire [7:0] request_tag,
     input wire [15:0] request_session,
     input wire [63:0] request_data,
     output wire response_valid,
     input wire response_ready,
-    output wire [3:0] response_op,
+    output wire [4:0] response_op,
     output wire [1:0] response_bay,
     output wire [7:0] response_tag,
     output wire [4:0] response_status,
     output wire [159:0] response_data,
     output wire invoice_valid,
     input wire invoice_ready,
-    output wire [159:0] invoice_data
+    output wire [159:0] invoice_data,
+    // Independent acceptance audit stream, parallel to the billing outlet.
+    output wire audit_valid,
+    input wire audit_ready,
+    output wire [159:0] audit_data,
+    output wire audit_paused
 );
     wire fire;
     wire well_formed;
@@ -109,6 +114,17 @@ module shore_ledger (
     wire [2:0] account_outstanding;
     wire account_limited;
 
+    wire [159:0] audit_status_view;
+    wire [4:0] audit_get_status;
+    wire [159:0] audit_get_record;
+    wire audit_ctl_fire;
+    wire [23:0] audit_cmd_units =
+        (request_op == `OP_FINISH || request_op == `OP_CANCEL) ? units[23:0] :
+        (request_op == `OP_RESYNC) ? request_data[23:0] : log_units;
+    wire [47:0] audit_cmd_amount =
+        (request_op == `OP_FINISH || request_op == `OP_CANCEL) ?
+        invoice_record[147:100] : 48'b0;
+
     wire is_cancel = request_op == `OP_CANCEL;
     wire rate_commit = fire && request_op == `OP_RATE_SET && decision == `ST_OK;
     wire open_session = fire && request_op == `OP_START && decision == `ST_OK;
@@ -120,7 +136,14 @@ module shore_ledger (
                         (sample_status == `ST_CONFLICT || sample_status == `ST_JUMP);
     wire resync_commit = fire && request_op == `OP_RESYNC && decision == `ST_OK;
     wire handoff = invoice_valid && invoice_ready;
-    wire note_event = fire && changes;
+    wire audit_opcode = request_op >= `OP_AUDIT_CTL &&
+                        request_op <= `OP_AUDIT_GET;
+    // The audit tap follows the same change-event definition as the legacy
+    // receipt log (accepted state-changing or malformed requests); the audit
+    // control command only drives the pause gate.
+    wire note_event = fire && changes && !audit_opcode;
+    assign audit_ctl_fire = fire && request_op == `OP_AUDIT_CTL &&
+                            decision == `ST_OK;
     wire clear_commit = fire && request_op == `OP_CLEAR && decision == `ST_OK;
     wire can_clear = !any_active && occupancy == 0;
     wire [23:0] log_units = sample_commit ? sample_units : 24'b0;
@@ -370,7 +393,7 @@ module shore_ledger (
     receipt_log logbook (
         .clk(clk), .rst(rst),
         .log_write(note_event),
-        .event_op(request_op),
+        .event_op(request_op[3:0]),
         .event_bay(request_bay),
         .event_tag(request_tag),
         .event_session(request_session),
@@ -465,6 +488,39 @@ module shore_ledger (
         .answer(answer),
         .changes(changes),
         .policy_status(policy_status),
-        .policy_view(policy_view)
+        .policy_view(policy_view),
+        .audit_status_view(audit_status_view),
+        .audit_get_status(audit_get_status),
+        .audit_get_record(audit_get_record)
+    );
+
+    audit_stream audits (
+        .clk(clk), .rst(rst),
+        .cmd_push(note_event),
+        .cmd_op(request_op),
+        .cmd_bay(request_bay),
+        .cmd_session(request_session),
+        .cmd_status(decision),
+        .cmd_units(audit_cmd_units),
+        .cmd_mseq(request_data[31:24]),
+        .cmd_gap(log_gap),
+        .cmd_wrap(log_wrap),
+        .cmd_cap(log_cap),
+        .cmd_amount(audit_cmd_amount),
+        .ctl_fire(audit_ctl_fire),
+        .ctl_pause(request_data[0]),
+        .hand_push(handoff),
+        .hand_bay(invoice_data[17:16]),
+        .hand_session(invoice_data[15:0]),
+        .hand_units(invoice_data[91:68]),
+        .hand_amount(invoice_data[147:100]),
+        .status_view(audit_status_view),
+        .get_seq(request_data[31:0]),
+        .get_status(audit_get_status),
+        .get_record(audit_get_record),
+        .audit_valid(audit_valid),
+        .audit_ready(audit_ready),
+        .audit_data(audit_data),
+        .audit_paused(audit_paused)
     );
 endmodule

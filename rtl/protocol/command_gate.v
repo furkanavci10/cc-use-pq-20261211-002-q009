@@ -6,7 +6,7 @@ module command_gate (
     input wire rst,
     input wire request_valid,
     output wire request_ready,
-    input wire [3:0] request_op,
+    input wire [4:0] request_op,
     input wire [1:0] request_bay,
     input wire [7:0] request_tag,
     input wire [15:0] request_session,
@@ -19,7 +19,7 @@ module command_gate (
     output reg well_formed,
     output reg response_valid,
     input wire response_ready,
-    output reg [3:0] response_op,
+    output reg [4:0] response_op,
     output reg [1:0] response_bay,
     output reg [7:0] response_tag,
     output reg [4:0] response_status,
@@ -63,6 +63,16 @@ module command_gate (
             `OP_POLICY: begin
                 body_ok = request_data == 0 || (request_data[63] &&
                           request_data[39:16] != 0 && request_data[62:40] != 0);
+            end
+            `OP_AUDIT_CTL: begin
+                body_ok = request_bay == 0 && request_data[63:1] == 0;
+            end
+            `OP_AUDIT_STATUS: begin
+                body_ok = request_bay == 0 && request_data == 0;
+            end
+            `OP_AUDIT_GET: begin
+                body_ok = request_bay == 0 &&
+                          request_data[63:32] == 0 && request_data[31:0] != 0;
             end
             `OP_TOTALS: begin
                 body_ok = request_bay == 0 && request_data[63:1] == 0;

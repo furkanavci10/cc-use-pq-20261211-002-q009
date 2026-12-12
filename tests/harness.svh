@@ -3,14 +3,14 @@ always #5 clk = !clk;
 reg rst = 1'b1;
 reg request_valid = 1'b0;
 wire request_ready;
-reg [3:0] request_op = 0;
+reg [4:0] request_op = 0;
 reg [1:0] request_bay = 0;
 reg [7:0] request_tag = 0;
 reg [15:0] request_session = 0;
 reg [63:0] request_data = 0;
 wire response_valid;
 reg response_ready = 1'b1;
-wire [3:0] response_op;
+wire [4:0] response_op;
 wire [1:0] response_bay;
 wire [7:0] response_tag;
 wire [4:0] response_status;
@@ -18,6 +18,10 @@ wire [159:0] response_data;
 wire invoice_valid;
 reg invoice_ready = 1'b0;
 wire [159:0] invoice_data;
+wire audit_valid;
+reg audit_ready = 1'b1;
+wire [159:0] audit_data;
+wire audit_paused;
 integer assertions = 0;
 integer command_count = 0;
 integer done_count = 0;
@@ -67,7 +71,7 @@ task reset_bus;
 endtask
 
 task drive;
-    input [3:0] op;
+    input [4:0] op;
     input [1:0] bay;
     input [15:0] session;
     input [63:0] data;
@@ -82,7 +86,7 @@ task drive;
 endtask
 
 task transact;
-    input [3:0] op;
+    input [4:0] op;
     input [1:0] bay;
     input [15:0] session;
     input [63:0] data;

@@ -1,7 +1,7 @@
 `include "ledger_codes.vh"
 
 module decision_bus (
-    input wire [3:0] op,
+    input wire [4:0] op,
     input wire [1:0] bay,
     input wire [63:0] request_data,
     input wire well_formed,
@@ -40,7 +40,10 @@ module decision_bus (
     output reg [159:0] answer,
     output reg changes,
     input wire [4:0] policy_status,
-    input wire [159:0] policy_view
+    input wire [159:0] policy_view,
+    input wire [159:0] audit_status_view,
+    input wire [4:0] audit_get_status,
+    input wire [159:0] audit_get_record
 );
     reg finishing;
     reg cancelling;
@@ -147,6 +150,14 @@ module decision_bus (
                 end
                 `OP_ACCOUNT: begin
                     answer = account_view;
+                end
+                `OP_AUDIT_CTL, `OP_AUDIT_STATUS: begin
+                    decision = `ST_OK;
+                    answer = audit_status_view;
+                end
+                `OP_AUDIT_GET: begin
+                    decision = audit_get_status;
+                    answer = audit_get_record;
                 end
                 default: begin
                     decision = `ST_FORMAT;

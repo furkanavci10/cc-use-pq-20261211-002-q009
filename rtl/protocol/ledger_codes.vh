@@ -15,6 +15,9 @@
 `define OP_EVENT       4'd13
 `define OP_ACCOUNT     4'd14
 `define OP_POLICY      4'd15
+`define OP_AUDIT_CTL    5'd16
+`define OP_AUDIT_STATUS 5'd17
+`define OP_AUDIT_GET    5'd18
 `define ST_OK          5'd0
 `define ST_FORMAT      5'd1
 `define ST_BUSY        5'd2
@@ -34,4 +37,6 @@
 `define ST_PHASE       5'd16
 `define ST_EXHAUSTED   5'd17
 `define ST_LIMIT       5'd18
+`define ST_AUDIT_GAP   5'd19
+`define ST_AUDIT_MISS  5'd20
 `endif
